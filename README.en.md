@@ -293,7 +293,7 @@ uv run pytest --cov=app --cov=updater --cov=scripts --cov-report=term-missing
 ```
 
 - `MODE` — `dev` or `prod`. In `prod`, console output is disabled and logs go to a file.
-- `LOG_LVL` — `DEBUG`, `INFO`, `WARNING`/`WARN`, `ERROR`, `CRITICAL`; applied at startup.
+- `LOG_LVL` — `DEBUG`, `INFO`, `WARNING`/`WARN`, `ERROR`, `CRITICAL`; applied at startup. Unknown values fall back to `INFO` instead of crashing the app.
 - `PORT` — local Flet server port (the app window); requires a restart to change.
 - `APIK` — key from [Wallhaven](https://wallhaven.cc/). Needed to lift request limits and access `sketchy`/`nsfw`; applies without a restart.
 - `CHECK_UPDATES` — check for updates on startup (default `true`).
@@ -310,7 +310,7 @@ uv run pytest --cov=app --cov=updater --cov=scripts --cov-report=term-missing
     - `themes` — `schema.py`/`builtin.py`/`loader.py` — theme registry, Kanagawa from `rebelot/kanagawa.nvim`, hybrid `seed+colors`.
     - `client_env.py` — `LD_LIBRARY_PATH` scrub for the external Flet client in the Linux build.
     - `flet_app.py` — assembles the panels into a single layout.
-  - `schemas` — `pydantic` schemas: configuration (`config_schema.py`), updater (`updater_schema.py`); `wallhaven_schema.py` is an empty placeholder.
+  - `schemas` — `pydantic` schemas: configuration (`config_schema.py`), updater (`updater_schema.py`); `wallhaven_schema.py` holds Wallhaven response schemas (`TagInfo`, `WallpaperInfo`, `SearchResponse`, `WallpaperResponse`).
   - `service` — business logic: `wallhaven_api.py` (Wallhaven API client), `updater.py` (auto-update), `wallpaper.py` (wallpaper setting: Windows/Linux backends), `favorites.py` (favorites and collections store), `collection_io.py` (collection download to ZIP/folder), `slideshow.py` (slideshow engine).
   - `main.py` — entry point: app mode, logging, Flet launch.
 - `updater/` — standalone executable for auto-update (`main.py`).

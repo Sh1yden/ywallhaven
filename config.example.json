@@ -3,7 +3,7 @@ He default create in first run app.
 
 {
     "MODE": "dev or prod",
-    "LOG_LVL": "DEBUG, WARNING, INFO, and etc.",
+    "LOG_LVL": "INFO",
     "PORT": 9864,
     "APIK": "YOUR_WALLHAVEN_API_KEY",
     "CHECK_UPDATES": true,
@@ -14,3 +14,4 @@ He default create in first run app.
 // THEME: id from registry. Builtin: dark_default, light_default, midnight, forest, ocean, sunset, arctic, kanagawa_wave, kanagawa_lotus
 // Custom: place themes/*.json with {id, name, mode, seed, colors?} — see themes/README.md
 // Legacy "dark"/"light" auto-migrates to dark_default/light_default
+// LOG_LVL: DEBUG, INFO, WARNING, ERROR or CRITICAL; unknown values fall back to INFO

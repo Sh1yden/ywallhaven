@@ -75,26 +75,40 @@ def resolve_target(requested: str) -> str:
 
 
 def resolve_version() -> str:
-    """Resolve the current application version from sources.
+    """Resolve the current application version from VCS metadata.
+
+    The generated ``app/core/_version.py`` is deliberately ignored:
+    a stale file from an older build would shadow newer git tags.
 
     Returns:
         Version string like ``0.5.0`` or ``0.4.2.dev1``.
     """
     try:
-        from app.core.version import __version__
+        from setuptools_scm import get_version
 
-        return __version__
+        return get_version(root=str(ROOT), local_scheme="no-local-version")
     except Exception as e:
-        print(f"Version resolve failed ({e}), fallback to git describe", file=sys.stderr)
-        # Fallback when the environment is not yet synced.
-        result = subprocess.run(
-            ["git", "describe", "--tags", "--always"],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
+        print(
+            f"VCS version failed ({e}), fallback to metadata",
+            file=sys.stderr,
         )
-        tag = result.stdout.strip().lstrip("v")
-        return tag or "0.0.0"
+    try:
+        from importlib.metadata import version
+
+        return version("ywallhaven")
+    except Exception as e:
+        print(
+            f"Version metadata failed ({e}), fallback to git",
+            file=sys.stderr,
+        )
+    result = subprocess.run(
+        ["git", "describe", "--tags", "--always"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    tag = result.stdout.strip().lstrip("v")
+    return tag or "0.0.0"
 
 
 def write_version_module(version: str) -> None:

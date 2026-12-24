@@ -7,6 +7,8 @@ import sys
 from app.core.logger_config import (
     ColoredConsoleFormatter,
     JSONFormatter,
+    normalize_log_level,
+    resolve_log_level,
     setup_logging,
 )
 
@@ -72,3 +74,35 @@ def test_setup_logging_creates_indexed_files(tmp_path) -> None:
         if line
     ]
     assert any(entry["message"] == "probe" for entry in records)
+
+
+def test_normalize_log_level_accepts_aliases_and_whitespace() -> None:
+    assert normalize_log_level("warn") == "WARNING"
+    assert normalize_log_level(" Debug ") == "DEBUG"
+    assert normalize_log_level("fatal") == "CRITICAL"
+
+
+def test_resolve_log_level_never_raises() -> None:
+    assert resolve_log_level("TRACE") == logging.INFO
+    assert resolve_log_level(None) == logging.INFO
+    assert resolve_log_level(10) == logging.INFO
+    assert resolve_log_level("") == logging.INFO
+
+
+def test_setup_logging_warns_and_falls_back(tmp_path) -> None:
+    setup_logging(level="TRACE", log_dir=tmp_path, console=False, file=True)
+
+    assert logging.getLogger("ywallhaven").level == logging.INFO
+    logging.getLogger("ywallhaven.setup_test").info("probe")
+
+    records = [
+        json.loads(line)
+        for log in sorted(tmp_path.glob("*.jsonl"))
+        for line in log.read_text(encoding="utf-8").splitlines()
+        if line
+    ]
+    assert any(entry["message"] == "probe" for entry in records)
+    assert any(
+        "TRACE" in entry["message"] and "INFO" in entry["message"]
+        for entry in records
+    )

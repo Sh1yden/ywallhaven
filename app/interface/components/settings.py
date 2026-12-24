@@ -260,7 +260,7 @@ class SettingsPanel(Container):
     async def _on_import_theme(self, e) -> None:
         """Open file picker for theme JSON."""
         _lg.debug(
-            f"FilePicker pick_files start at settings.py:237 "
+            "FilePicker pick_files start "
             f"overlay={[type(s).__name__ for s in self.page.overlay]} web={getattr(self.page, 'web', False)}"
         )
         try:
@@ -270,14 +270,14 @@ class SettingsPanel(Container):
                 file_type=FilePickerFileType.CUSTOM,
                 allow_multiple=False,
             )
-            _lg.debug(f"FilePicker pick_files returned {files!r} at settings.py:237")
+            _lg.debug(f"FilePicker pick_files returned {files!r}")
             if files:
                 await self._handle_theme_files(files)
             else:
-                _lg.info("FilePicker pick_files cancelled at settings.py:237")
+                _lg.info("FilePicker pick_files cancelled")
         except Exception as ex:
             _lg.error(
-                f"Import picker failed at settings.py:237 overlay={[type(s).__name__ for s in self.page.overlay]} web={getattr(self.page, 'web', False)}",
+                f"Import picker failed overlay={[type(s).__name__ for s in self.page.overlay]} web={getattr(self.page, 'web', False)}",
                 exc_info=True,
             )
             self.page.show_dialog(
@@ -335,20 +335,17 @@ class SettingsPanel(Container):
                 td = ThemeDefinition.model_validate(item)
                 validated.append(td)
 
-            # copy to themes dir
             tdir = _theme_dir()
             if tdir is None:
                 raise RuntimeError("No themes dir")
             tdir.mkdir(parents=True, exist_ok=True)
             for td in validated:
                 dest = tdir / f"{td.id}.json"
-                # write single theme file
                 dest.write_text(
                     td.model_dump_json(indent=4), encoding="utf-8"
                 )
                 _lg.info(f"Imported theme '{td.id}' -> {dest}")
 
-            # reload and refresh dropdown
             from app.interface.themes import reload_user_themes
 
             reload_user_themes()
@@ -409,7 +406,7 @@ class SettingsPanel(Container):
             controls=[
                 Container(
                     expand=True,
-                    bgcolor=Colors.BLACK54,
+                    bgcolor=Colors.BLACK_54,
                     blur=Blur(24, 24),
                     on_click=self.close_settings,
                 ),
@@ -487,10 +484,10 @@ class SettingsPanel(Container):
                                         Row(
                                             spacing=8,
                                             controls=[
-FilledButton(
-                                            content="Check for updates",
-                                            on_click=self._on_check_updates,
-                                        ),
+                                                FilledButton(
+                                                    content="Check for updates",
+                                                    on_click=self._on_check_updates,
+                                                ),
                                                 FilledButton(
                                                     content="Save",
                                                     icon=Icons.SAVE,

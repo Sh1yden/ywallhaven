@@ -526,9 +526,7 @@ class MiddlePanel(GridView, LoggerMixin):
             Card container; taps are handled by the nested preview
             detector and the overlay buttons (see note below).
         """
-        # resolution label for overlay (if available)
         res = wallpaper.get("resolution") or wallpaper.get("dimension") or ""
-        # Use Stack to overlay resolution chip when hover? Keep simple.
         img = Image(
             src=wallpaper["thumbs"]["small"],
             fit=BoxFit.COVER,
@@ -571,7 +569,7 @@ class MiddlePanel(GridView, LoggerMixin):
                             content=Container(
                                 padding=4,
                                 border_radius=8,
-                                bgcolor=Colors.BLACK54,
+                                bgcolor=Colors.BLACK_54,
                                 content=Row(
                                     spacing=8,
                                     tight=True,
@@ -585,7 +583,7 @@ class MiddlePanel(GridView, LoggerMixin):
                             content=Container(
                                 padding=4,
                                 border_radius=8,
-                                bgcolor=Colors.BLACK54,
+                                bgcolor=Colors.BLACK_54,
                                 visible=bool(res),
                                 content=Text(
                                     str(res),

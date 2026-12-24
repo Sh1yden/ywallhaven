@@ -206,6 +206,50 @@ def test_pick_broken_bytes_returns_none():
     assert wallpaper.pick_or_resize(data, None) is None
 
 
+# --- resize_image (shared with flet_app) ---
+
+
+def test_resize_image_downscales_rgb_to_jpeg():
+    """RGB input is downscaled inside size and encoded as JPEG."""
+    data = _make_jpeg_bytes(2000, 1000)
+    result = wallpaper.resize_image(data, (800, 600))
+    assert result is not None
+    assert result[:2] == b"\xff\xd8"
+    width, height = _decode_size(result)
+    assert width <= 800
+    assert height <= 600
+
+
+def test_resize_image_keeps_alpha_as_png():
+    """RGBA input keeps transparency: PNG output."""
+    data = _make_png_bytes(2000, 1000)
+    result = wallpaper.resize_image(data, (800, 600))
+    assert result is not None
+    assert result[:8] == b"\x89PNG\r\n\x1a\n"
+    with PILImage.open(BytesIO(result)) as image:
+        assert image.mode == "RGBA"
+        assert image.size[0] <= 800
+        assert image.size[1] <= 600
+
+
+def test_resize_image_animated_returns_none():
+    """Animated GIF input is refused with None."""
+    assert wallpaper.resize_image(_make_gif_bytes(), (800, 600)) is None
+
+
+def test_resize_image_broken_returns_none():
+    """Garbage input is refused with None (no raise)."""
+    assert wallpaper.resize_image(b"not-an-image", (800, 600)) is None
+
+
+def test_flet_app_reuses_wallpaper_resize_image():
+    """flet_app must not keep a second resize implementation."""
+    from app.interface import flet_app
+
+    assert not hasattr(flet_app, "_resize_image")
+    assert flet_app.resize_image is wallpaper.resize_image
+
+
 # --- write_temp / cleanup_temp ---
 
 

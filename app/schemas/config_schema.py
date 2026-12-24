@@ -1,6 +1,8 @@
 """Application configuration schema."""
 
-from pydantic import BaseModel, Field
+import logging
+
+from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import SettingsConfigDict
 
 
@@ -25,3 +27,19 @@ class ConfigSchema(BaseModel):
     )
 
     model_config = SettingsConfigDict(extra="allow", case_sensitive=True)
+
+    @field_validator("LOG_LVL", mode="before")
+    @classmethod
+    def _canonical_log_level(cls, value: object) -> str:
+        """Normalize a level name without rejecting the whole config.
+
+        A ValidationError here would make ``Config`` recreate the file,
+        losing settings such as ``APIK``. Unknown values fall back to
+        ``INFO`` and are persisted only on the next explicit save.
+        """
+        if isinstance(value, str):
+            name = value.strip().upper()
+            levels = logging.getLevelNamesMapping()
+            if name in levels:
+                return logging.getLevelName(levels[name])
+        return "INFO"

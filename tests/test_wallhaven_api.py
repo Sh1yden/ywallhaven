@@ -550,3 +550,64 @@ async def test_cache_details_prunes_expired_on_set():
 
     assert fresh == fresh_data
     assert len(calls) == 0
+
+
+@pytest.mark.asyncio
+async def test_search_schema_keeps_known_and_extra_fields():
+    """Schema validation round-trips keys, including unknown ones."""
+    item = {
+        **WALLPAPER,
+        "resolution": "1920x1080",
+        "views": 42,
+        "custom_field": "keep-me",
+    }
+    api = make_client(
+        lambda request: httpx.Response(200, json={"data": [item]})
+    )
+    result = await api.search_wallpapers()
+    await api.close()
+
+    assert result == [item]
+
+
+@pytest.mark.asyncio
+async def test_search_schema_failure_falls_back_to_raw():
+    """A bad field does not break the feed: raw items are returned."""
+    item = {**WALLPAPER, "views": "not-a-number"}
+    api = make_client(
+        lambda request: httpx.Response(200, json={"data": [item]})
+    )
+    result = await api.search_wallpapers()
+    await api.close()
+
+    assert result == [item]
+
+
+@pytest.mark.asyncio
+async def test_detail_schema_keeps_tags_and_extra_fields():
+    """Detail payload keeps tags and unknown fields after validation."""
+    detail = {
+        **WALLPAPER,
+        "tags": [{"name": "nature", "id": 7}],
+        "uploader": "someone",
+        "custom_field": "keep-me",
+    }
+    api = make_client(
+        lambda request: httpx.Response(200, json={"data": detail})
+    )
+    result = await api.get_wallpaper("abc123")
+    await api.close()
+
+    assert result == detail
+
+
+@pytest.mark.asyncio
+async def test_detail_schema_failure_with_non_dict_data_returns_none():
+    """Unusable detail payload maps to None instead of raising."""
+    api = make_client(
+        lambda request: httpx.Response(200, json={"data": "broken"})
+    )
+    result = await api.get_wallpaper("abc123")
+    await api.close()
+
+    assert result is None

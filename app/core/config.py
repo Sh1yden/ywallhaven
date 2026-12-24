@@ -53,7 +53,7 @@ class Config(LoggerMixin):
             legacy_map = {"dark": "dark_default", "light": "light_default"}
             if raw_dict.get("THEME") in legacy_map:
                 raw_dict["THEME"] = legacy_map[raw_dict["THEME"]]
-                # persist migration silently, fallback to save later
+                # In-memory only: the file is rewritten on the next save.
                 self._lg.info(
                     f"Migrated legacy THEME to {raw_dict['THEME']}"
                 )

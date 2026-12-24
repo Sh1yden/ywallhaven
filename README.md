@@ -293,7 +293,7 @@ uv run pytest --cov=app --cov=updater --cov=scripts --cov-report=term-missing
 ```
 
 - `MODE` — `dev` или `prod`. В `prod` отключается консольный вывод, логи пишутся в файл.
-- `LOG_LVL` — `DEBUG`, `INFO`, `WARNING`/`WARN`, `ERROR`, `CRITICAL`; применяется при старте.
+- `LOG_LVL` — `DEBUG`, `INFO`, `WARNING`/`WARN`, `ERROR`, `CRITICAL`; применяется при старте. Неизвестное значение откатывается к `INFO` без падения приложения.
 - `PORT` — порт локального сервера Flet (окно приложения); изменение требует перезапуска.
 - `APIK` — ключ от [Wallhaven](https://wallhaven.cc/). Нужен для снятия ограничений на запросы и доступа к `sketchy`/`nsfw`; применяется без перезапуска.
 - `CHECK_UPDATES` — проверять обновления при старте (по умолчанию `true`).
@@ -310,7 +310,7 @@ uv run pytest --cov=app --cov=updater --cov=scripts --cov-report=term-missing
     - `themes` — `schema.py`/`builtin.py`/`loader.py` — реестр тем, Kanagawa из `rebelot/kanagawa.nvim`, гибрид `seed+colors`.
     - `client_env.py` — чистка `LD_LIBRARY_PATH` для внешнего Flet-клиента в Linux-сборке.
     - `flet_app.py` — сборка панелей в единый layout.
-  - `schemas` — `pydantic`-схемы: конфигурации (`config_schema.py`), апдейтера (`updater_schema.py`); `wallhaven_schema.py` — пустая заготовка.
+  - `schemas` — `pydantic`-схемы: конфигурации (`config_schema.py`), апдейтера (`updater_schema.py`); `wallhaven_schema.py` — схемы ответов Wallhaven (`TagInfo`, `WallpaperInfo`, `SearchResponse`, `WallpaperResponse`).
   - `service` — бизнес-логика: `wallhaven_api.py` (клиент Wallhaven API), `updater.py` (автообновление), `wallpaper.py` (установка обоев: Windows/Linux-бэкенды), `favorites.py` (хранилище Избранного и коллекций), `collection_io.py` (скачивание коллекции в ZIP/папку), `slideshow.py` (движок слайдшоу).
   - `main.py` — точка входа: режим приложения, логирование, запуск Flet.
 - `updater/` — отдельный executable для автообновления (`main.py`).

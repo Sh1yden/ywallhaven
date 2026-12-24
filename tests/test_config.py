@@ -94,6 +94,38 @@ def test_invalid_fields_are_recreated(tmp_path, monkeypatch) -> None:
     assert cfg.data.PORT == 9864
 
 
+def test_invalid_log_level_falls_back_without_resetting_config(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "config.json"
+    path.write_text(
+        json.dumps(
+            {"LOG_LVL": "TRACE", "APIK": "secret-key", "PORT": 9876}
+        ),
+        encoding="utf-8",
+    )
+    original = path.read_text(encoding="utf-8")
+
+    cfg = Config("dev")
+
+    assert cfg.data.LOG_LVL == "INFO"
+    assert cfg.data.APIK == "secret-key"
+    assert cfg.data.PORT == 9876
+    assert path.read_text(encoding="utf-8") == original
+
+
+def test_log_level_aliases_are_canonicalized(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "config.json").write_text(
+        json.dumps({"LOG_LVL": " warn "}), encoding="utf-8"
+    )
+
+    cfg = Config("dev")
+
+    assert cfg.data.LOG_LVL == "WARNING"
+
+
 def test_load_errors_are_raised(tmp_path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     (tmp_path / "config.json").write_text("{}", encoding="utf-8")

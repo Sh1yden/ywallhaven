@@ -417,7 +417,7 @@ class CollectionsPanel(Container):
                     content=Container(
                         padding=2,
                         border_radius=8,
-                        bgcolor=Colors.BLACK54,
+                        bgcolor=Colors.BLACK_54,
                         content=Icon(
                             Icons.CLOSE,
                             size=16,

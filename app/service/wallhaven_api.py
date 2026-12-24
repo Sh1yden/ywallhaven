@@ -9,8 +9,10 @@ from email.utils import parsedate_to_datetime
 from typing import Any, Dict, List, Optional
 
 from httpx import AsyncClient, HTTPError
+from pydantic import ValidationError
 
 from app.core import LoggerMixin, config
+from app.schemas import SearchResponse, WallpaperResponse
 
 
 class WallhavenAPI(LoggerMixin):
@@ -61,6 +63,73 @@ class WallhavenAPI(LoggerMixin):
     async def close(self):
         """Close the underlying HTTP client session."""
         await self.client.aclose()
+
+    @staticmethod
+    def _raw_items(payload: object) -> List[Dict[str, Any]]:
+        """Extract raw wallpaper dicts from an unvalidated payload.
+
+        Args:
+            payload: Decoded JSON body.
+
+        Returns:
+            List of dict items (non-dict entries are dropped).
+        """
+        if not isinstance(payload, dict):
+            return []
+        raw = payload.get("data", [])
+        if not isinstance(raw, list):
+            return []
+        return [item for item in raw if isinstance(item, dict)]
+
+    def _parse_search(self, payload: object) -> List[Dict[str, Any]]:
+        """Validate a /search payload with ``SearchResponse``.
+
+        Falls back to raw items when validation fails, so one odd
+        field never breaks the whole feed.
+
+        Args:
+            payload: Decoded JSON body.
+
+        Returns:
+            Wallpaper dicts with the same keys the API returned.
+        """
+        if not isinstance(payload, dict):
+            return []
+        try:
+            parsed = SearchResponse.model_validate(payload)
+        except ValidationError as e:
+            self._lg.warning(
+                f"Search payload failed schema validation ({e}); "
+                "falling back to raw items."
+            )
+            return self._raw_items(payload)
+        return [
+            item.model_dump(exclude_unset=True) for item in parsed.data
+        ]
+
+    def _parse_details(self, payload: object) -> Dict[str, Any] | None:
+        """Validate a /w/{id} payload with ``WallpaperResponse``.
+
+        Args:
+            payload: Decoded JSON body.
+
+        Returns:
+            Wallpaper detail dict, or None when missing/invalid.
+        """
+        if not isinstance(payload, dict):
+            return None
+        try:
+            parsed = WallpaperResponse.model_validate(payload)
+        except ValidationError as e:
+            self._lg.warning(
+                f"Detail payload failed schema validation ({e}); "
+                "falling back to raw data."
+            )
+            raw = payload.get("data")
+            return raw if isinstance(raw, dict) else None
+        if parsed.data is None:
+            return None
+        return parsed.data.model_dump(exclude_unset=True)
 
     @staticmethod
     def _status_of(exc: HTTPError) -> int | None:
@@ -239,9 +308,7 @@ class WallhavenAPI(LoggerMixin):
                 response.raise_for_status()
                 elapsed_ms = (time.perf_counter() - start) * 1000
                 payload = response.json()
-                items = (
-                    payload.get("data", []) if isinstance(payload, dict) else []
-                )
+                items = self._parse_search(payload)
                 self._lg.debug(f"All response {payload}")
                 self._lg.debug(
                     f"Wallhaven returned {len(items)} items in "
@@ -307,7 +374,7 @@ class WallhavenAPI(LoggerMixin):
                     f"Fetched wallpaper {wallpaper_id} in "
                     f"{elapsed_ms:.0f} ms ({len(response.content)} bytes)."
                 )
-                data = response.json().get("data")
+                data = self._parse_details(response.json())
                 if data:
                     self._cache_details(wallpaper_id, data)
                     return self._copy_details(data)

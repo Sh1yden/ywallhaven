@@ -6,6 +6,36 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+DEFAULT_LOG_LEVEL = "INFO"
+
+
+def normalize_log_level(level: object) -> str | None:
+    """Return the canonical logging level name or ``None`` if unknown.
+
+    Accepts case-insensitive names with surrounding whitespace and the
+    standard ``logging`` aliases (``WARN``, ``FATAL``).
+    """
+    if not isinstance(level, str):
+        return None
+    name = level.strip().upper()
+    if name not in logging.getLevelNamesMapping():
+        return None
+    return logging.getLevelName(logging.getLevelNamesMapping()[name])
+
+
+def resolve_log_level(
+    level: object, fallback: str = DEFAULT_LOG_LEVEL
+) -> int:
+    """Resolve a config value to a numeric logging level.
+
+    Unknown values never raise: they fall back to ``INFO`` (or the given
+    fallback when it is a valid level name).
+    """
+    name = normalize_log_level(level)
+    if name is None:
+        name = normalize_log_level(fallback) or DEFAULT_LOG_LEVEL
+    return logging.getLevelNamesMapping()[name]
+
 
 def setup_logging(
     level: str = "DEBUG",
@@ -24,8 +54,11 @@ def setup_logging(
 
     log_dir.mkdir(parents=True, exist_ok=True)
 
+    requested_level = level
+    resolved_level = resolve_log_level(level)
+
     root_logger = logging.getLogger("ywallhaven")
-    root_logger.setLevel(getattr(logging, level.upper()))
+    root_logger.setLevel(resolved_level)
 
     root_logger.handlers.clear()
 
@@ -56,6 +89,12 @@ def setup_logging(
 
     root_logger.propagate = False
 
+    if normalize_log_level(requested_level) is None:
+        root_logger.warning(
+            f"Unknown log level {requested_level!r}; "
+            f"falling back to {logging.getLevelName(resolved_level)}."
+        )
+
     logging.getLogger("aiogram").setLevel(logging.WARNING)
     logging.getLogger("uvicorn").setLevel(logging.WARNING)
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
@@ -69,7 +108,7 @@ def setup_logging(
         "flet.app",
     ):
         flet_logger = logging.getLogger(flet_logger_name)
-        flet_logger.setLevel(getattr(logging, level.upper()))
+        flet_logger.setLevel(resolved_level)
         flet_logger.handlers.clear()
         if console:
             flet_logger.addHandler(console_handler)
@@ -176,7 +215,6 @@ class JSONFormatter(logging.Formatter):
             "version": app_version(),
         }
 
-        # Add traceback for errors
         if record.exc_info:
             log_entry["exception"] = self.formatException(record.exc_info)
 
@@ -210,9 +248,7 @@ def get_updater_logger(
         if getattr(handler, "_ywallhaven_updater_file", False):
             return logger
 
-    level = getattr(
-        logging, _config.data.LOG_LVL.upper(), logging.WARNING
-    )
+    level = resolve_log_level(_config.data.LOG_LVL)
 
     log_dir.mkdir(parents=True, exist_ok=True)
     for stale in log_dir.glob("updater-*.jsonl"):

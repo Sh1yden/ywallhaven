@@ -578,7 +578,7 @@ class RightPanel(Container):
                         content=Container(
                             padding=6,
                             border_radius=20,
-                            bgcolor=Colors.BLACK54,
+                            bgcolor=Colors.BLACK_54,
                             content=IconButton(
                                 icon=Icons.OPEN_IN_FULL,
                                 icon_size=16,
@@ -641,7 +641,7 @@ class RightPanel(Container):
                     self._backdrop,
                     Container(
                         expand=True,
-                        bgcolor=Colors.BLACK54,
+                        bgcolor=Colors.BLACK_54,
                         blur=Blur(24, 24),
                     ),
                     Column(
@@ -710,7 +710,7 @@ class RightPanel(Container):
             icon_color=Colors.WHITE,
             icon_size=40,
             padding=10,
-            bgcolor=Colors.BLACK26,
+            bgcolor=Colors.BLACK_26,
             on_click=handler,
         )
 

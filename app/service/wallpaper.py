@@ -185,15 +185,84 @@ def _looks_animated(data: bytes) -> bool:
         return False
 
 
+def _lanczos() -> int:
+    """Return Pillow's LANCZOS resampling constant across versions.
+
+    Pillow 11 removed ``Image.LANCZOS`` in favour of
+    ``Image.Resampling.LANCZOS``.
+    """
+    resampling = getattr(PILImage, "Resampling", None)
+    return getattr(PILImage, "LANCZOS", getattr(resampling, "LANCZOS", 1))
+
+
+def _open_static(data: bytes) -> PILImage.Image | None:
+    """Open image bytes and refuse animated or unreadable input.
+
+    Args:
+        data: Encoded image bytes.
+
+    Returns:
+        A static Pillow image, or None when animated/broken.
+    """
+    try:
+        image = PILImage.open(BytesIO(data))
+    except Exception as e:
+        _lg.error(f"Failed to open image: {e}.")
+        return None
+    if getattr(image, "is_animated", False):
+        return None
+    return image
+
+
+def _fit(image: PILImage.Image, size: tuple[int, int]) -> None:
+    """Downscale an image in place to fit within size (LANCZOS).
+
+    Args:
+        image: Open Pillow image, mutated in place.
+        size: Target (width, height) to fit within.
+    """
+    image.thumbnail((size[0], size[1]), _lanczos())
+
+
+def resize_image(data: bytes, size: tuple[int, int]) -> bytes | None:
+    """Downscale image bytes to fit within the requested size.
+
+    Always resizes and keeps transparency: alpha-capable images are
+    encoded as PNG, everything else as JPEG (quality 85). Used by the
+    Save dialog when the user picks a resolution.
+
+    Args:
+        data: Original wallpaper file bytes.
+        size: Target (width, height) to fit within.
+
+    Returns:
+        Resized image bytes, or None when refused/impossible.
+    """
+    image = _open_static(data)
+    if image is None:
+        return None
+    try:
+        _fit(image, size)
+        output = BytesIO()
+        if image.mode in ("RGBA", "LA", "P"):
+            image.convert("RGBA").save(output, format="PNG")
+        else:
+            image.convert("RGB").save(output, format="JPEG", quality=85)
+        return output.getvalue()
+    except Exception as e:
+        _lg.error(f"Failed to resize wallpaper: {e}.")
+        return None
+
+
 def pick_or_resize(
     data: bytes, screen: tuple[int, int] | None
 ) -> bytes | None:
     """Return wallpaper bytes ready to write as JPG.
 
     Keeps the original file when its aspect ratio matches the monitor
-    within ~0.01, otherwise downscales with PIL ``thumbnail`` (LANCZOS)
-    — the same algorithm as ``flet_app._resize_image``. The output is
-    always JPEG. Animated images (gif/webp) are refused with None.
+    within ~0.01, otherwise downscales with :func:`_fit` (LANCZOS).
+    The output is always JPEG. Animated images (gif/webp) are refused
+    with None.
 
     Args:
         data: Original wallpaper file bytes.
@@ -205,8 +274,8 @@ def pick_or_resize(
     try:
         if screen is not None and (screen[0] <= 0 or screen[1] <= 0):
             screen = None
-        image = PILImage.open(BytesIO(data))
-        if getattr(image, "is_animated", False):
+        image = _open_static(data)
+        if image is None:
             return None
         if screen is not None:
             img_w, img_h = image.size
@@ -219,12 +288,7 @@ def pick_or_resize(
                     if image.format == "JPEG" and image.mode == "RGB":
                         return data
                     return _to_jpg(image, quality=95)
-            # Pillow 11: Image.LANCZOS removed -> Resampling.LANCZOS
-            resampling = getattr(PILImage, "Resampling", None)
-            lanczos = getattr(
-                PILImage, "LANCZOS", getattr(resampling, "LANCZOS", 1)
-            )
-            image.thumbnail((screen[0], screen[1]), lanczos)
+            _fit(image, screen)
             return _to_jpg(image, quality=85)
         if image.format == "JPEG" and image.mode == "RGB":
             return data

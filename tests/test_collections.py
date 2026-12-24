@@ -41,6 +41,22 @@ class _BusPageStub:
         pass
 
 
+class _DialogPageStub:
+    def __init__(self) -> None:
+        self.dialogs: list = []
+
+    def show_dialog(self, dialog) -> None:
+        self.dialogs.append(dialog)
+
+    def pop_dialog(self) -> None:
+        if self.dialogs:
+            self.dialogs.pop()
+
+
+def _dialog_action(dialog, label: str):
+    return next(action for action in dialog.actions if action.content == label)
+
+
 def _attach(monkeypatch, panel, stub):
     monkeypatch.setattr(
         type(panel), "page", property(lambda self, _s=stub: _s)
@@ -412,9 +428,11 @@ def test_settings_interval_validation(tmp_path):
     assert store.get(FAVORITES_ID)["settings"]["interval"] == 60
 
 
-def test_settings_switch_and_dropdowns(tmp_path):
+def test_settings_switch_and_dropdowns(tmp_path, monkeypatch):
     store = _store(tmp_path)
+    page = _DialogPageStub()
     panel = CollectionSettingsPanel(store, on_changed=lambda: None)
+    _attach(monkeypatch, panel, page)
     panel.load_collection(store.get(FAVORITES_ID))
 
     switch = next(
@@ -422,7 +440,9 @@ def test_settings_switch_and_dropdowns(tmp_path):
     )
     switch.value = True
     switch.on_change(None)
+    _dialog_action(page.dialogs[-1], "Enable").on_click(None)
     assert store.get(FAVORITES_ID)["settings"]["slideshow"] is True
+    assert type(page.dialogs[-1]).__name__ == "SnackBar"
 
     order = next(
         c
@@ -432,6 +452,57 @@ def test_settings_switch_and_dropdowns(tmp_path):
     order.value = "random"
     order.on_select(None)
     assert store.get(FAVORITES_ID)["settings"]["order"] == "random"
+
+
+def test_settings_slideshow_cancel_keeps_disabled(tmp_path, monkeypatch):
+    store = _store(tmp_path)
+    page = _DialogPageStub()
+    panel = CollectionSettingsPanel(store, on_changed=lambda: None)
+    _attach(monkeypatch, panel, page)
+    panel.load_collection(store.get(FAVORITES_ID))
+
+    switch = next(
+        c for c in panel.content.controls if type(c).__name__ == "Switch"
+    )
+    switch.value = True
+    switch.on_change(None)
+
+    dialog = page.dialogs[-1]
+    assert type(dialog).__name__ == "AlertDialog"
+    assert dialog.title.value == "Enable slideshow?"
+    assert store.get(FAVORITES_ID)["settings"]["slideshow"] is False
+
+    _dialog_action(dialog, "Cancel").on_click(None)
+
+    assert page.dialogs == []
+    assert switch.value is False
+    assert store.get(FAVORITES_ID)["settings"]["slideshow"] is False
+
+
+def test_folder_slideshow_cancel_and_enable(tmp_path, monkeypatch):
+    store = _store(tmp_path)
+    photos = tmp_path / "photos"
+    photos.mkdir()
+    entry = store.add_folder(photos)
+    page = _DialogPageStub()
+    panel = CollectionSettingsPanel(store, on_changed=lambda: None)
+    _attach(monkeypatch, panel, page)
+    panel.load_folder(entry, 0)
+
+    switch = next(
+        c for c in panel.content.controls if type(c).__name__ == "Switch"
+    )
+    switch.value = True
+    switch.on_change(None)
+    _dialog_action(page.dialogs[-1], "Cancel").on_click(None)
+    assert store.folders()[0]["settings"]["slideshow"] is False
+    assert switch.value is False
+
+    switch.value = True
+    switch.on_change(None)
+    _dialog_action(page.dialogs[-1], "Enable").on_click(None)
+    assert store.folders()[0]["settings"]["slideshow"] is True
+    assert type(page.dialogs[-1]).__name__ == "SnackBar"
 
 
 def test_settings_folder_unlink(tmp_path):

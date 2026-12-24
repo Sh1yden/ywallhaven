@@ -36,7 +36,6 @@ from flet import (
     TextField,
     VerticalDivider,
 )
-from PIL import Image as PILImage
 
 from app.core import config, get_logger
 from app.core.error_handling import install_loop_exception_handler
@@ -63,6 +62,7 @@ from app.service.favorites import FAVORITES_ID, FavoritesStore
 from app.service.slideshow import SlideshowService
 from app.service.wallpaper import (
     is_supported as is_wallpaper_supported,
+    resize_image,
     set_wallpaper_from_url,
 )
 
@@ -218,36 +218,6 @@ def _log_flet_client_diagnostics() -> None:
         _lg.debug(f"Could not inspect Flet client cache: {e}")
 
 
-def _resize_image(data: bytes, size: tuple[int, int]) -> bytes | None:
-    """Resize downloaded image bytes down to the requested size.
-
-    Args:
-        data: Original wallpaper file bytes.
-        size: Target (width, height) to fit within.
-
-    Returns:
-        Resized image bytes, or None if resizing is not possible.
-    """
-    try:
-        image = PILImage.open(BytesIO(data))
-        if getattr(image, "is_animated", False):
-            return None
-        # Pillow 11: Image.LANCZOS removed -> Resampling.LANCZOS
-        lanczos = getattr(PILImage, "LANCZOS", getattr(getattr(PILImage, "Resampling", None), "LANCZOS", 1))
-        image.thumbnail((size[0], size[1]), lanczos)
-        output = BytesIO()
-        if image.mode in ("RGBA", "LA", "P"):
-            image = image.convert("RGBA")
-            image.save(output, format="PNG")
-        else:
-            image = image.convert("RGB")
-            image.save(output, format="JPEG", quality=85)
-        return output.getvalue()
-    except Exception as e:
-        _lg.error(f"Failed to resize wallpaper: {e}.")
-        return None
-
-
 def _show_snack(page: Page, message: str, is_error: bool = False) -> None:
     """Show a transient status message.
 
@@ -319,7 +289,7 @@ async def _build_ui(page: Page) -> None:
         msg = str(getattr(e, "data", e))
         if "FilePicker" in msg or "unknown control" in msg.lower():
             _lg.critical(
-                f"FilePicker unknown control at flet_app.py:220 "
+                "FilePicker unknown control "
                 f"overlay={[type(s).__name__+':'+str(getattr(s, 'uid', '?')) for s in page.overlay]} msg={msg} e={e}",
                 exc_info=True,
             )
@@ -369,14 +339,14 @@ async def _build_ui(page: Page) -> None:
             return
 
         if size is not None:
-            resized = await asyncio.to_thread(_resize_image, data, size)
+            resized = await asyncio.to_thread(resize_image, data, size)
             if resized is not None:
                 data = resized
                 _lg.debug(f"Wallpaper resized to {size[0]}x{size[1]}.")
 
         saved = None
         _lg.debug(
-            f"FilePicker save_file start at flet_app.py:304 "
+            "FilePicker save_file start "
             f"overlay={[type(s).__name__ for s in page.overlay]} web={getattr(page, 'web', False)} file={file_name}"
         )
         try:
@@ -387,10 +357,10 @@ async def _build_ui(page: Page) -> None:
                 allowed_extensions=["jpg", "png", "gif", "webp", "bmp"],
                 src_bytes=data,
             )
-            _lg.debug(f"FilePicker save_file returned {saved!r} at flet_app.py:304")
+            _lg.debug(f"FilePicker save_file returned {saved!r}")
         except Exception as e:
             _lg.error(
-                f"Save dialog failed at flet_app.py:304 overlay={[type(s).__name__ for s in page.overlay]} web={getattr(page, 'web', False)}",
+                f"Save dialog failed overlay={[type(s).__name__ for s in page.overlay]} web={getattr(page, 'web', False)}",
                 exc_info=True,
             )
             _show_snack(page, "Save failed", is_error=True)

@@ -9,22 +9,37 @@ properties panel stay in sync. Folders show info + refresh/unlink.
 from typing import Any, Callable, Dict
 
 from flet import (
+    AlertDialog,
     Alignment,
     Colors,
     Column,
     Container,
     Dropdown,
     DropdownOption,
+    FilledButton,
     FilledTonalButton,
     Icons,
+    SnackBar,
+    SnackBarBehavior,
     Switch,
     Text,
+    TextButton,
     TextField,
 )
 
 _ORDER_OPTIONS = ["sequential", "random"]
 _FIT_OPTIONS = ["fill", "fit"]
 _COVER_MODES = ["last", "icon", "wallpaper", "heart"]
+
+_SLIDESHOW_HINT = (
+    "The collection will rotate wallpapers on a timer. This may "
+    "conflict with the system's automatic wallpaper change — disable "
+    "one of them if the wallpaper keeps switching unexpectedly."
+)
+_SLIDESHOW_ENABLED = (
+    "Slideshow enabled. Disable system wallpaper rotation if the "
+    "wallpaper keeps changing unexpectedly."
+)
 
 
 class CollectionSettingsPanel(Container):
@@ -180,17 +195,67 @@ class CollectionSettingsPanel(Container):
         field.on_blur = _save
         return field
 
+    def _confirm_slideshow_enable(
+        self, switch: Switch, save: Callable[[], None]
+    ) -> None:
+        """Confirm enabling, then persist and show a conflict hint."""
+        try:
+            page = self.page
+        except RuntimeError:
+            switch.value = False
+            self._safe_update()
+            return
+
+        def _cancel(e=None) -> None:
+            page.pop_dialog()
+            switch.value = False
+            self._safe_update()
+
+        def _enable(e) -> None:
+            page.pop_dialog()
+            save()
+            page.show_dialog(
+                SnackBar(
+                    content=Text(_SLIDESHOW_ENABLED),
+                    behavior=SnackBarBehavior.FLOATING,
+                )
+            )
+
+        page.show_dialog(
+            AlertDialog(
+                modal=True,
+                title=Text("Enable slideshow?"),
+                content=Text(_SLIDESHOW_HINT),
+                actions=[
+                    TextButton("Cancel", on_click=_cancel),
+                    FilledButton(content="Enable", on_click=_enable),
+                ],
+            )
+        )
+
     def _slideshow_switch(self, value: bool) -> Switch:
         """Build the slideshow toggle."""
         switch = Switch(label="Slideshow", value=value)
 
         def _save(e) -> None:
-            if self._collection_id:
+            if not self._collection_id:
+                return
+            if not switch.value:
                 self._store.update_settings(
                     self._collection_id,
-                    slideshow=bool(switch.value),
+                    slideshow=False,
                 )
                 self._emit_changed()
+                return
+
+            def _apply() -> None:
+                self._store.update_settings(
+                    self._collection_id,
+                    slideshow=True,
+                )
+                self._emit_changed()
+
+            self._confirm_slideshow_enable(switch, _apply)
 
         switch.on_change = _save
         return switch
@@ -291,12 +356,24 @@ class CollectionSettingsPanel(Container):
         switch = Switch(label="Slideshow", value=value)
 
         def _save(e) -> None:
-            if self._folder_id:
+            if not self._folder_id:
+                return
+            if not switch.value:
                 self._store.update_folder_settings(
                     self._folder_id,
-                    slideshow=bool(switch.value),
+                    slideshow=False,
                 )
                 self._emit_changed()
+                return
+
+            def _apply() -> None:
+                self._store.update_folder_settings(
+                    self._folder_id,
+                    slideshow=True,
+                )
+                self._emit_changed()
+
+            self._confirm_slideshow_enable(switch, _apply)
 
         switch.on_change = _save
         return switch

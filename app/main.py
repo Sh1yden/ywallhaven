@@ -103,7 +103,6 @@ def main():
             f"Mode: {config.data.MODE}, log level: {config.data.LOG_LVL}, "
             f"port: {config.data.PORT}."
         )
-        _lg.debug(f"Config data is - {config.data}.")
         _lg.debug("Success ;)")
 
         # Frozen Linux: keep the external Flet view client away from
